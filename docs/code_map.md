@@ -1,45 +1,51 @@
-# Code map — which code does what, and where it came from
+# Code map: which code does what, and where it came from
 
-## Three codebases, three jobs
+## Two codebases
 
-| location | whose | job | stages |
+| Location | Whose | Job |
+|---|---|---|
+| `learn/` | this repository | the reimplementation, one stage per folder (Stages 1–8) |
+| `external/PeriodicWave` | the authors (Geier & Nazaryan), a fork of DeepMind's FermiNet | the released code; run unchanged in `authors_exact_code_runs/` and `runs/archive/stage08_authors_code/` |
+
+The submodule is pinned at commit `6525d2f3eec53f085b55d485e1bff45d61ef1782`.
+
+## PeriodicWave compared with FermiNet
+
+The Python files under `periodicwave/` were compared file by file with `ferminet/` in
+`google-deepmind/ferminet` at commit `c4312c3` (2026-05-21). That is a later FermiNet than the one
+PeriodicWave was forked from, so some of the differences are FermiNet's own later changes.
+
+Count: 7 files identical, 15 modified, 7 new; 51 FermiNet files (including its tests) are not in PeriodicWave.
+
+| PeriodicWave file | vs FermiNet | What it does | Stage |
 |---|---|---|---|
-| `learn/` | ours | minimal re-implementations, one idea at a time, written to be read | 1–7 |
-| `external/PeriodicWave` | the authors (Geier & Nazaryan), a fork of DeepMind's FermiNet | the reproduction runs that produce the paper's numbers | 8, 10 |
-| `bped/` | ours | band-projected exact diagonalization — the authors never published it | 9 |
-
-We do **not** run DeepMind's FermiNet directly. PeriodicWave *is* FermiNet, forked and adapted: upstream has no 2D Ewald Coulomb sum, no moiré potential, no SlaterNet, and its Psiformer lacks the paper's periodic-solid changes. The paper's numbers came from PeriodicWave, so that is what we run. `learn/` exists so that by the time we run it, every file in it is readable.
-
-## PeriodicWave vs upstream FermiNet
-
-Diffed file-by-file against `google-deepmind/ferminet` at `c4312c3` (2026-05-21).
-Caveat: that is *today's* upstream, not the commit PeriodicWave forked from, so part of every "modified" count is FermiNet's own evolution since the fork.
-
-| PeriodicWave file | vs FermiNet | what it does | our stage |
-|---|---|---|---|
-| `network_blocks.py` | identical | linear layers, `slogdet`, `logdet_matmul` (log-sum-exp over determinants) | 3 |
-| `networks.py` | modified, heavily trimmed | input features, orbital projection (`make_orbitals`), network assembly | 3 |
-| `SlaterNet.py` | **new** | per-electron residual MLP → Hartree-Fock reference | 3 |
-| `pbc/feature_layer.py` | modified (8 lines added) | periodic sin/cos features, Eq. (7) | 1 |
-| `pbc/lattices.py` | **new** | C₆-symmetric supercells (3, 12, 21, 27 sites) | 3, 7 |
-| `CustomPsiformer.py` | **new**, replaces FermiNet's `psiformer.py` | the self-attention network | 5 |
+| `network_blocks.py` | identical | linear layers, `slogdet`, `logdet_matmul` (sum over determinants) | 3 |
+| `networks.py` | modified, much shorter | input features, orbitals, network assembly | 3 |
+| `SlaterNet.py` | new | per-electron residual MLP, no attention | 3 |
+| `pbc/feature_layer.py` | modified | periodic sin/cos input features, Eq. (7) | 1 |
+| `pbc/lattices.py` | new | supercells: C₆-symmetric for 3, 12, 21, 27 sites, a diagonal supercell otherwise | 3, 7 |
+| `CustomPsiformer.py` | new (FermiNet's `psiformer.py` is not included) | the self-attention network | 5 |
 | `mcmc.py` | modified | Metropolis–Hastings walkers | 4 |
-| `hamiltonian.py` | modified | kinetic-energy machinery | 4 |
-| `pbc/hamiltonian.py` | modified (183 lines added) | 2D Ewald Coulomb (reproduced in learn/stage07_ewald to 1e-12), moiré potential, local energy via folx (folx path returns Re E_loc only: reproduction_map §12 item 7) | 4, 6, 7 |
-| `loss.py` | modified | VMC energy and gradient estimator, local-energy clipping (complex branch: correct phase term with clipping on, verified with nothing actually clipped; counts it twice with clipping off; see learn/stage06_natural_gradient) | 4, 6 |
-| `curvature_tags_and_blocks.py` | modified (2 lines) | registers layers with KFAC | 6 |
-| `train.py` | modified | the optimisation loop | 6, 8 |
-| `base_config.py` | modified | default hyperparameters | 8 |
-| `configs/run_2deg*.py` | **new** | entry points for the 2DEG and the moiré system | 8 |
-| `jastrows.py` | modified | optional 2D cusp Jastrow, paper App. B, off by default | — |
-| `envelopes.py` | modified | null envelope for periodic systems, paper Sec. VI | — |
-| `checkpoint.py`, `main.py`, `constants.py`, `utils/*` | minor or identical | I/O and logging | — |
+| `hamiltonian.py` | modified | kinetic energy | 4 |
+| `pbc/hamiltonian.py` | modified | 2D Ewald Coulomb sum, moiré potential, local energy; the folx path returns only the real part of the local energy (line 234) | 4, 6, 7 |
+| `loss.py` | modified | energy and gradient estimator, local-energy clipping | 4, 6 |
+| `curvature_tags_and_blocks.py` | modified (2 lines removed) | registers layers with KFAC | 6 |
+| `train.py` | modified | optimisation loop | 6, 8 |
+| `base_config.py` | modified | default settings | 8 |
+| `configs/run_2deg.py`, `configs/run_2deg_triangular_potential.py` | new | entry points for the 2D electron gas and the moiré system | 8 |
+| `jastrows.py` | modified | optional electron–electron Jastrow; the moiré config sets `jastrow = "NONE"` | — |
+| `envelopes.py` | modified | adds `make_null_envelope`, used by the moiré config | — |
+| `checkpoint.py`, `main.py`, `constants.py`, `utils/*` | identical or modified | I/O, logging, helpers | — |
 
-**Dropped from FermiNet** (35 files): molecular configs, `pretrain.py`, pseudopotentials, Gaussian-basis and SCF utilities, excited states, `density.py`/`observables.py`, and FermiNet's own `psiformer.py` and 3D `pbc/envelopes.py`. Dropping `pretrain.py` is consistent with the paper's statement (Sec. VI) that every run starts from a randomly initialised network, with no Hartree-Fock pretraining.
+FermiNet files not in PeriodicWave include the molecular configs, `pretrain.py`, the pseudopotential and
+Gaussian-basis code, `density.py`, `observables.py`, `psiformer.py` and `pbc/envelopes.py`.
 
-## Where `learn/` differs from PeriodicWave, deliberately
+## Where `learn/` differs from PeriodicWave
 
-1. **Spin input.** The authors append each electron's spin as a fifth input feature. For spin-polarised electrons that is a constant, so it acts as a bias on the embedding and adds d_L parameters per network beyond the paper's Appendix C formula. `learn/` follows the paper: four inputs, no bias.
-2. **Residual block.** Theirs allows several perceptrons per residual block, optional layer norm, and GELU/ELU. Set to one perceptron, no layer norm, `TANH`, it is exactly Eq. (9), which is what `learn/` implements.
-
-Identical in substance: the orbital projection (one linear layer, real and imaginary parts interleaved, no bias) and the log-sum-exp sum over determinants.
+1. **Spin input.** `CustomPsiformer.py` (line 338) appends each electron's spin to its input features. For
+   spin-polarised electrons this is a constant. The paper-form networks in `learn/` use the four periodic
+   features only; the released-form networks (Stage 8) include the spin input, as the authors' code does.
+2. **Residual block.** PeriodicWave's block allows several perceptrons per layer, optional layer norm, and
+   TANH, ELU or GELU. The paper's form (Eq. 9) is one perceptron, no layer norm, tanh.
+   `learn/stage05_attention/psiformer.py` implements the paper's form and, in a separate section, the
+   released form used by Stage 8 (`train_moire.py --network-form released|paper`).

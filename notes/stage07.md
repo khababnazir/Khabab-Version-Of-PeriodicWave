@@ -1,151 +1,101 @@
 # Stage 07 notes
 
-## Errors in the first version of Stage 7, and how they were corrected
+Stage 7 adds the electron-electron Coulomb repulsion under periodic boundary
+conditions (2D Ewald summation, paper Appendix A, Eqs. A2-A12).
 
-Stage 7 (2D Ewald summation: the Coulomb repulsion under periodic boundaries)
-was first committed as `f7d8967`. A line-by-line review the same day
-(2026-10-08) found the errors below. The corrected version is `ab5639d`.
+Code: `learn/stage07_ewald/`
 
-The physics code itself was right: on random configurations the corrected
-Coulomb energy agrees with the first version to 4e-16. What was wrong were
-claims, the demos, and gaps in the tests.
+- `ewald.py`: Ewald sum, neutralising background, Madelung constant xi_M, and
+  the interaction strength U.
+- `interacting_energy.py`: energy of the Stage 6 SlaterNet for the full
+  Hamiltonian, Eq. (1).
+- `test_stage07.py`: five checks of the Coulomb energy.
 
-### 1. A variational comparison across system sizes (the most serious)
+## Implementation
 
-**Claimed:** the Stage 6 wave function gives -57.105 (eps = 5) and -31.512
-(eps = 10) meV per electron on 9 sites, "just above Table I's -59.127 and
--32.070, which is where a variational energy must sit".
+- The 1/r interaction is split with erfc/erf into a short-range part summed
+  in real space and a smooth part summed over reciprocal vectors G, with
+  G = 0 left out. The background constant of Eq. (A8) is subtracted from the
+  potential of every charge.
+- Defaults follow the authors' `pbc/hamiltonian.py`: `gamma_factor = 2.8` and
+  5 shells of images in each sum.
+- `coulomb_energy` sums each distinct pair a < b once and adds the self-image
+  term N xi_M / 2. Both terms are multiplied by U.
+- U = (a_M / a_0)(m*/m_e) / eps. With m* = 0.35 m_e and a_M = 8.031 nm this
+  gives U = 10.623473362 at eps = 5 and 5.311736681 at eps = 10, the same
+  values as the authors' `convert_moire_scales()`.
+- The Metropolis walkers are never folded back into the supercell, so
+  `wrap_into_supercell` shifts every pair separation into the cell before the
+  image sum.
 
-**Why it was wrong:** the variational principle bounds the energy of the same
-Hamiltonian on the same system. Table I is for 27 sites, and the energy per
-electron depends on system size, so it bounds nothing for 9 sites. Table I's
-own SlaterNet at eps = 10 (-31.35) lies *above* our 9-site value.
+## Checks
 
-**Correction:** compare with Fig. 5, which is our system (3 x 3 supercell,
-6 electrons). Read off the plot by eye (about +-0.05 meV): SlaterNet about
--57.9 and -31.6, self-attention about -59.5 and -32.3 meV per electron. Our
-determinant, never optimised with Coulomb, lies above the paper's SlaterNet
-at both eps. That is expected, but it is a numerical comparison, not a bound:
-every single determinant lies above the true Hartree-Fock minimum, and
-neither calculation bounds the other (see section 7). Fixed in
-`interacting_energy.py` (docstring and printout) and in
-`docs/reproduction_map.md` item 8.
+`test_stage07.py` (run with `python test_stage07.py`; test 4 needs the
+authors' `periodicwave` package importable). Agreement values below were
+recomputed with the same inputs as the tests.
 
-The conclusion that Table I reports energy per electron was right and stands.
+| Test | Result |
+|---|---|
+| Energy independent of the splitting parameter (gamma_factor 1.6 to 5.0, 16 shells) | relative spread 6.6e-16 |
+| Default 5 shells vs 16 shells | relative difference 2.2e-16 |
+| Perfect Wigner crystals vs published energies per particle: -1.106102587 / r_s (triangular), -1.100244420 / r_s (square) | relative error 2.6e-10 (9 electrons on all sites; 3 electrons on a sqrt3 x sqrt3 sublattice), 4.3e-10 (square, 4 electrons) |
+| U and energy vs the authors' `make_2DCoulomb_potential` at U = 10.623473 (3 random configurations of 6 electrons) | relative difference at most 8.1e-16 |
+| Each electron shifted by supercell vectors of up to 9 cells | relative change 1.7e-14 |
 
-### 2. Test gaps: errors that would have passed every test
+The published crystal energies are from Bonsall and Maradudin, Phys. Rev. B
+15, 1959 (1977); the 9-digit values are from arXiv:2103.01622. This check
+does not use the authors' code and does not depend on the splitting
+parameter.
 
-Found by breaking the code on purpose:
+The splitting-parameter test only catches errors that change how a term
+depends on eta. Factors that contain no eta (the factors of 1/2 in Eq. A11,
+the value of U) are covered by the Wigner-crystal test and the comparison
+with the authors' code.
 
-- **U not applied to the self-image (Madelung) term.** Every test passed,
-  because every test used U = 1. At eps = 5 this changes the energy of a
-  random configuration from -43.15 to -2.61 code units.
-- **m*/m_e inverted in the formula for U.** Every test passed, with U about
-  8 times too large.
-- **Either factor of 1/2 in Eq. (A11).** Caught only by the comparison with
-  the authors' code, not independently, although the test file claimed the
-  eta test catches "any factor of 2". It cannot: those factors contain no eta.
+Gradient: `jax.grad` of `coulomb_energy` is finite and agrees with central
+finite differences to 9.3e-9. The authors' potential also evaluates each
+electron paired with itself, so its `jax.grad` with respect to positions is
+NaN. VMC does not differentiate the potential, so this does not affect their
+results.
 
-**Corrections:**
+## Results
 
-- New test: perfect Wigner crystals have their published energies,
-  eta_0 = -1.106102587 / r_s (triangular) and -1.100244420 / r_s (square).
-  These are Bonsall and Maradudin, Phys. Rev. B 15, 1959 (1977), with the
-  extra digits from arXiv:2103.01622. The test covers 9 electrons on all
-  sites, 3 on a sqrt3 x sqrt3 sublattice, and a square 2 x 2 grid; agreement
-  is 4.3e-10 or better. It depends on neither eta nor the authors' code.
-- The comparison with the authors now runs at the paper's U = 10.623473 and
-  also checks U itself (10.623473362 and 5.311736681, from their
-  convert_moire_scales).
-- The test docstrings now say what each test can and cannot catch.
+### `ewald.py` demo (9-site supercell)
 
-**Result:** 12 deliberate breaks, every one caught. Of the four new ones, two
-had passed every test before and two had been caught only by the authors'
-code.
+- Area 7.794229 a_M^2, eta = 0.498538 a_M.
+- Madelung constant xi_M = -1.4044742120 / a_M.
+- 9 electrons on all 9 sites: E/N x r_s = -1.1061025867 (published
+  -1.106102587).
+- Filling 2/3 with electrons fixed on the moire sites, eps = 5: all 84 ways
+  of placing 6 electrons on 9 sites. The lowest Coulomb energy,
+  -59.582 meV per electron, belongs to exactly the 3 honeycomb arrangements
+  (the 3 empty sites form one sqrt3 x sqrt3 sublattice). The next arrangement
+  is 2.597 meV per electron higher; the highest is -55.686 meV per electron.
+  This is a classical problem restricted to the sites (Coulomb energy only, no
+  kinetic energy, no relaxation off the sites), not the quantum ground state.
 
-### 3. Wrong or unsupported statements in comments
+### `interacting_energy.py` (6 electrons, 9 sites)
 
-- The `ewald.py` demo said its 6 electrons sat on "a triangular sublattice:
-  the generalised Wigner crystal arrangement at filling 2/3". The code used
-  random positions, and at filling 2/3 the crystal is a honeycomb (paper
-  Sec. V C), not a triangular lattice.
-- "gamma_factor = 2.8 is roughly the value that minimises the work": never
-  checked, so removed.
-- "Paper values: U = 10.623473": the paper quotes eps, not U. These numbers
-  come from the authors' code.
-- "One test exercises every formula": the eta test only catches terms that
-  contain eta.
-- Docs: "Fig. 12 matches -5.923 meV" became "is consistent with".
+Wave function: the Stage 6 SlaterNet (`runs/stage06/full`, 1 determinant,
+2 layers of width 32), optimised without the Coulomb term. 1024 walkers,
+20 rounds of 30 Metropolis steps. Error bars treat the 20 rounds as
+independent.
 
-### 4. A dimensionally meaningless number
+| eps | U | <H>/N (meV) | Paper Fig. 5 SlaterNet (meV) | Paper Fig. 5 self-attention (meV) |
+|---|---|---|---|---|
+| 5 | 10.623473 | -57.105 +- 0.047 | -57.9 | -59.5 |
+| 10 | 5.311737 | -31.512 +- 0.023 | -31.6 | -32.3 |
 
-The demo printed the Madelung constant as "-4.7409 meV". That is xi_M (in
-1/a_M) times the kinetic energy unit, without U, which is not the energy of
-anything. It is now printed in 1/a_M only.
+The Fig. 5 values are read off the plot by eye (about +- 0.05 meV). Fig. 5 is
+the same system (3 x 3 supercell, 6 electrons). Our determinant lies above the
+paper's Coulomb-optimised SlaterNet at both eps. This is a numerical
+comparison, not a variational bound: both are single-determinant Monte Carlo
+estimates, and neither bounds the other.
 
-### 5. A misleading baseline (introduced while fixing, caught before commit)
+Table I is for 27 sites (18 electrons) and is not a valid comparison for a
+9-site energy, because the energy per electron depends on system size. For
+example, Table I's SlaterNet at eps = 10 (-31.35 meV, recorded in
+`docs/reproduction_map.md`) lies above our 9-site value.
 
-A first replacement demo said the honeycomb crystal "saves 34.4 meV per
-electron" relative to uncorrelated, uniformly spread charges. For such charges
-the pair terms average to zero (the cell average of phi is zero, checked
-numerically), so that baseline is only the self-image term N xi_M / 2. That
-term is a finite-supercell artefact and vanishes as the supercell grows.
-
-The demo now compares all 84 ways of putting 6 electrons on the 9 sites. Every
-site is an equivalent moire minimum, so only the Coulomb energy separates the
-arrangements. The lowest Coulomb energy, -59.582 meV per electron at eps = 5,
-belongs to exactly the 3 honeycombs; the next arrangement is 2.597 meV per
-electron higher. This is a classical problem restricted to the sites (no
-kinetic energy, no relaxation off the sites), not the quantum ground state.
-
-### 6. Smaller points
-
-- **Error bars:** `interacting_energy.py` added the kinetic-plus-moire error
-  and the Coulomb error in quadrature, although both come from the same
-  walkers (correlation -0.22). It now takes the error of the total: 0.0836
-  instead of 0.0847 code units for 6 electrons, so no reported number changes.
-- **NaN gradient:** `jax.grad` of the Coulomb energy was NaN. The
-  electron-with-itself entry, which is infinite, was computed and then
-  overwritten. `coulomb_energy` now sums distinct pairs a < b, and its
-  gradient matches finite differences to 9e-9. The authors' potential has the
-  same NaN gradient; VMC never needs it.
-- **Unused function:** `local_energy_with_coulomb`, the function training
-  will use, was never called. The demo now uses it.
-
-### 7. Wording corrected after a second review (same day)
-
-An external review of `ab5639d` found no error in the calculation. It
-reproduced the five tests, the eta check (2.7e-15 code units, i.e. our
-relative 6.6e-16), U, the gradient against finite differences (9.2e-9), and
-the 84-arrangement demo. It corrected three explanations:
-
-- **The SlaterNet comparison** was worded as if the paper's energy had to lie
-  below ours. Only the true Hartree-Fock minimum bounds both determinants.
-  The paper's value lying lower is an expectation, not a bound, and both
-  numbers are Monte Carlo estimates.
-- **The 84-arrangement demo** was called "the classical limit". It is a
-  restricted problem: electrons fixed on the moire sites, Coulomb energy only,
-  no kinetic energy, no relaxation off the sites. A true classical limit
-  would minimise over continuous positions.
-- **The eta test** was said to catch mistakes in "every term that contains
-  eta". It is a consistency check: it catches mistakes that change how a term
-  depends on eta, not every conceivable error (adding a constant to the pair
-  potential, for instance, would pass it). The outside references, Wigner
-  crystals and the authors' code, are what make the overall check convincing.
-
-### Caught before the first commit
-
-- **Periodicity test:** it first shifted one electron by 2 cells, which cannot
-  detect missing wrapping. Walkers drift more than 5 supercells in 3000
-  Metropolis steps, so wrapping is essential. The test now shifts each
-  electron by up to 9 cells.
-- **Total vs per electron:** the interacting demo first printed total
-  energies, but Table I is per electron.
-
-### Where the checks live
-
-The verification script (`s7_final_checks.py`) and the deliberate-break
-script (`s7_mutants.sh`) are kept in the Claude Science artifact store, not
-in this repo. Every number in this note comes from their output on
-2026-10-08, and the same numbers are recorded in `docs/reproduction_map.md`
-items 8 and 9.
+Table I's caption gives no unit. Its values are energies per electron in
+meV: Fig. 5 plots the same comparison with the axis label "E/N (meV)".

@@ -1,97 +1,93 @@
-# Learning path — from basic ML to reproducing Geier *et al.*, PRB 112, 045119 (2025)
+# Learning path: from a basic neural network to reproducing Geier *et al.*, PRB 112, 045119 (2025)
 
-**Assumed starting point:** QM and linear algebra solid, ML near zero, Python at scripting level. Adjust as we go.
+Each stage builds one piece of the method in `learn/`, next to the paper section and the part of the
+authors' code (`external/PeriodicWave/periodicwave/`) it corresponds to, and ends with a checkpoint question.
 
-**Method.** Each stage: you build a small thing from scratch (no framework), then we read the paper section it corresponds to, then we read the authors' actual code for it line by line. You answer a checkpoint question before we move on — if you can't, that's information about where to slow down, not a failure.
+## Stage 0: the map
 
-**Rule I'm holding myself to:** I won't write the code you're learning to write. I'll write parallel examples, narrate the reasoning, and debug what you show me.
+The parts of the method and how they connect (paper Fig. 2). No code.
 
----
+**Checkpoint:** why can minimising ⟨H⟩ over any family of trial functions never give an energy below the
+true ground-state energy?
 
-## Stage 0 — The map
+## Stage 1: the one-electron orbital network
 
-What the five moving parts are and how they connect (paper Fig. 2). No code. Orientation only.
+Periodic features, Eq. (7); residual tanh layers, Eqs. (8)–(9); complex output, Eq. (10).
 
-**Checkpoint:** explain why minimising ⟨H⟩ over *any* family of trial functions can never give you an answer below the true ground-state energy.
+Code: `learn/stage01_mlp/orbital_forward.py`, tests `test_periodicity.py`.
 
-## Stage 1 — A neural network, from scratch, no framework
+**Checkpoint:** in Eq. (9), h^{l+1} = h^l + tanh(W h^l + b), what does the `h^l +` do, and what breaks
+without it?
 
-An MLP is a function with knobs. Forward pass in NumPy by hand; then derive backprop on a two-parameter toy and code it; then fit a 1D function. Nothing about physics yet.
+## Stage 2: JAX
 
-Read alongside: paper Eqs. (5)–(10) — these *are* an MLP, written in physics notation.
-Build: `mlp_from_scratch.py`, fits sin(x) on [0, 2π].
+`grad`, `jit`, `vmap`, and parameters passed explicitly. Read: `network_blocks.py`. Stage 2 has no folder of
+its own; its material is used from Stage 3 on.
 
-**Checkpoint:** in Eq. (9), h^{l+1} = h^l + tanh(W h^l + b), what is the `h^l +` doing and what breaks if you remove it?
+**Checkpoint:** why does this codebase never store parameters in objects (`self.W = ...`)?
 
-## Stage 2 — JAX
+## Stage 3: the many-electron wave function (SlaterNet)
 
-`grad`, `jit`, `vmap`. Redo Stage 1 in ~20 lines. Why the code is written in a functional style with parameters passed around explicitly instead of stored in objects.
+Antisymmetry from a determinant; sums of determinants; working with log|Ψ| and the phase. Paper
+Sec. III A–B. Read: `SlaterNet.py`.
 
-Read: `periodicwave/network_blocks.py`.
-Build: `mlp_jax.py`, same fit, one-tenth the code.
+Code: `learn/stage03_slater/slaternet.py`, tests `test_slaternet.py`, `nan_injection_check.py`.
 
-**Checkpoint:** why can't you write `self.W = ...` anywhere in this codebase?
+**Checkpoint:** the projection vectors need not be orthogonal (after Eq. 14). Why not?
 
-## Stage 3 — The wave function as a network
+## Stage 4: Monte Carlo
 
-Antisymmetry; why a determinant is the only cheap way to get it; what "generalised" Slater determinant means and why it buys expressiveness. Build a miniature SlaterNet for 2 electrons in a 1D box and check the nodal structure.
+Metropolis–Hastings sampling of |Ψ|²; the local energy E_loc = Ψ⁻¹HΨ and its zero variance in an
+eigenstate. Paper Sec. IV A. Read: `mcmc.py`, `hamiltonian.py`.
 
-Read: `SlaterNet.py` line by line. Paper §III A–B.
-Build: `slaternet_mini.py`.
+Code: `learn/stage04_mcmc/metropolis.py`, `local_energy.py`, `estimate_energy.py`, tests `test_stage04.py`.
 
-**Checkpoint:** the paper says the projection vectors need not be orthogonal (after Eq. 14). Why not?
+**Checkpoint:** why does it not matter that Ψ is unnormalised?
 
-## Stage 4 — Monte Carlo
+## Stage 5: attention
 
-Metropolis–Hastings from scratch; sample |Ψ|² for your toy Ψ; local energy E_loc = Ψ⁻¹HΨ and why its variance vanishes in an eigenstate. This is where the paper's error bars come from.
+Keys, queries and values; permutation equivariance; Eq. (18) compared with the code's
+`dot_product_attention`. Paper Sec. III C, Eqs. (15)–(23). Read: `CustomPsiformer.py`.
 
-Read: `mcmc.py`, `hamiltonian.py`. Paper §IV A.
-Build: `metropolis.py` + a local-energy check against an analytic case.
+Code: `learn/stage05_attention/psiformer.py`, tests `test_psiformer.py`.
 
-**Checkpoint:** why is it fine that Ψ is unnormalised?
+**Checkpoint:** Eq. (21) says the correlated orbital is symmetric in the other electrons' coordinates. Why
+is the wave function still antisymmetric?
 
-## Stage 5 — Attention
+## Stage 6: optimisation
 
-Keys, queries, values on a toy problem you can inspect by hand; then what "permutation equivariant" means and why the ansatz needs it. Then `CustomPsiformer.py` line by line — including the Eq. (18)-vs-`dot_product_attention` difference we already found.
+The energy gradient for a complex wave function; the quantum geometric tensor; the natural gradient;
+KFAC as an approximation to it. Paper Sec. IV B. Read: `loss.py`, `curvature_tags_and_blocks.py`.
 
-Read: paper §III C, Eqs. (15)–(23).
-Build: `attention_from_scratch.py`.
+Code: `learn/stage06_natural_gradient/` (`gradient.py`, `exact_noninteracting.py`,
+`check_phase_gradient.py`, `train.py`, `plot_training.py`, tests `test_stage06.py`). Runs: `runs/stage06/`.
 
-**Checkpoint:** Eq. (21) says the correlated orbital is symmetric in the *other* electrons' coordinates. Why does the full wave function still come out antisymmetric?
+**Checkpoint:** the paper's KFAC acts only on |Ψ| and neglects the phase. What does that leave out?
 
-## Stage 6 — Optimisation
+## Stage 7: the Coulomb interaction
 
-Why plain gradient descent is bad here; what the quantum geometric tensor is; natural gradient; Fisher information; KFAC as a block approximation to an intractable inverse.
+Periodic boundary conditions; 2D Ewald summation; the Madelung term; units. Paper Appendix A. Read:
+`pbc/hamiltonian.py`, `pbc/lattices.py`.
 
-Read: `loss.py`, `curvature_tags_and_blocks.py`. Paper §IV B.
+Code: `learn/stage07_ewald/ewald.py`, `interacting_energy.py`, tests `test_stage07.py`. Notes:
+`notes/stage07.md`.
 
-**Checkpoint:** the paper notes KFAC operates only on |Ψ| and drops the phase. What is thereby approximated away?
+**Checkpoint:** why does the neutralising background enter as −½N²·φ_S,q→0 and not with a factor N?
 
-## Stage 7 — The physics setup
+## Stage 8: training runs with the reimplementation
 
-Periodic boundary conditions and the periodic feature map; Ewald summation and why a bare 1/r sum diverges; the Madelung term; the moiré potential; the unit conversion.
+The paper's Fig. 5 (6 electrons, 9 sites) and Table I and Fig. 6 (18 electrons, 27 sites), self-attention
+network and SlaterNet, ε = 5 and 10.
 
-Read: `pbc/feature_layer.py`, `pbc/hamiltonian.py`, `pbc/lattices.py`. Paper Appendix A.
-Build: an independent 2D Madelung-constant calculation to check theirs.
+Code: `learn/stage08_own_code/` (`train_moire.py`, `analysis/`). Data: `runs/stage08/`.
 
-**Checkpoint:** why does the neutralising background enter as −½N²·φ_S,q→0 and not −½N·something?
+**Checkpoint:** read your own learning curve and say whether it converged.
 
-## Stage 8 — First real run
+## Stage 9: band-projected exact diagonalisation (BP-ED)
 
-Environment from the README's pinned freeze list; the 2-electron smoke test; then 6 electrons on 9 sites at ε = 5 and ε = 10, both `CustomPsiformer` and `SlaterNet`. Reproduces **Fig. 5** and gives you a correlation energy.
+The authors' code does not include BP-ED. This repository does not contain a BP-ED implementation.
 
-**Checkpoint:** read your own learning curve and tell me whether it converged.
+## Stage 10: larger systems
 
-## Stage 9 — BP-ED from scratch
-
-Not in their repo, so you write it: moiré band structure in a plane-wave basis, band projection, Coulomb matrix elements, sparse diagonalisation. CPU-only, and the stage that tests the physics hardest. Reproduces the **BP-ED column of Table I**, the Fig. 5 dots, and all of **Appendix E** (many-body spectra, n(k), the first-order MIT at ε⁻¹ ≈ 0.11).
-
-## Stage 10 — Scale up
-
-27 sites / 18 electrons for **Table I**; densities and pair correlations for **Fig. 6**; the parameter sweep for **Figs. 3–4** and the N² scaling law if you want it. Needs a GPU.
-
----
-
-## Where the compute lands
-
-Stages 1–7 and 9 run on CPU, locally, in this sandbox. Stage 8 at 6 electrons is borderline-feasible on CPU (the authors verified their smoke test on a laptop). Stage 10 needs a GPU — either the machine's own, driven outside the sandbox, or a remote target added under Compute.
+27 sites / 18 electrons for Table I is done in Stage 8. The paper's parameter sweep (Figs. 3–4) is not
+reproduced here.

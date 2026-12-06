@@ -1,34 +1,24 @@
-# runs/stage08/18_electrons_27_sites_eps3_released_seeds — OUR code at eps = 3, released settings, two random starts
+# runs/stage08/18_electrons_27_sites_eps3_released_seeds — our code at eps = 3 with the released settings
 
-Asked for by Khabab on 2026-11-23, after the authors' code, with their released settings, found the
-honeycomb Wigner crystal at eps = 3 from its seed 42 and not from its first, clock-seeded start
-(`authors_exact_code_runs/runs/18_electrons_27_sites_eps3_seed42/`: frozen -96.1305(2) meV per
-electron against -95.9339(2)). Does OUR code, with the same settings, find it too?
+Two runs of `learn/stage08_own_code/train_moire.py` at eps = 3 with the authors' released
+settings, the settings used for the authors'-code runs in `authors_exact_code_runs/`. With these
+settings the authors' code formed a honeycomb at eps = 3 from its seed 42, but not from its first
+run (`authors_exact_code_runs/runs/18_electrons_27_sites_eps3_seed42/` and
+`authors_exact_code_runs/runs/18_electrons_27_sites_eps3_released_settings/`). These runs check
+whether our code does too.
 
-Two runs of `learn/stage08_own_code/train_moire.py` (unchanged), one per GPU, 18 electrons on 27
-sites, eps = 3, the self-attention network, with the authors' RELEASED settings (`--settings
-released`: 1024 walkers, 200,000 iterations, learning rate 0.1 / (1 + t/20000), 4 layers, 4 heads,
-2 perceptrons, 4 determinants; 30 Metropolis steps per iteration), the authors' gradient
-(`--gradient real`), folx + slogdet (needed at 18 electrons):
+**Settings** (from each `settings.json`): 18 electrons on 27 sites, eps = 3, the self-attention
+network in its released form (4 layers, 4 heads, 2 perceptrons, 4 determinants), 1024 walkers,
+200,000 iterations planned, learning rate 0.1 / (1 + t/20000), 30 Metropolis steps per
+iteration, burn-in 300, the authors' gradient (`--gradient real`), folx + slogdet.
 
-| GPU | seed | training | frozen evaluation |
-|---|---|---|---|
-| 0 | 42 | `training/attention_18e_eps3_seed42/` | `evaluation/attention_18e_eps3_seed42/` |
-| 1 | 43 | `training/attention_18e_eps3_seed43/` | `evaluation/attention_18e_eps3_seed43/` |
+| GPU | seed | training |
+|---|---|---|
+| 0 | 42 | `training/attention_18e_eps3_seed42/` |
+| 1 | 43 | `training/attention_18e_eps3_seed43/` |
 
-Each run is followed, if it ends with exit code 0, by its frozen-weight evaluation
-(`learn/stage08_own_code/analysis/evaluate_weights.py`, unchanged, `--steps 20000`: 20,000 steps x
-1024 walkers = 20,480,000 configurations, as for the authors'-code runs).
-
-**Seed 42 here is NOT the authors' seed 42.** A seed only names a stream of random numbers; our code
-draws its initial weights, walkers and moves from that stream in its own order and with its own
-initialisation, so our seed 42 gives a different start from theirs. These are two more random
-starts, not a copy of the authors' successful one. No seed number is special: what the authors'
-runs show is that the end state depends on the start.
-
-Our earlier eps = 3 run (`../18_electrons_27_sites_eps3_real_gradient/`) used the paper's Table II
-settings and seed 0 and ended liquid-like (frozen -95.8838(2)); these runs use the released
-settings, as the authors'-code runs.
+A seed only names a stream of random numbers. Our code draws its initial weights, walkers and
+moves in its own way, so our seed 42 does not reproduce the start of the authors' seed 42.
 
 ## How it was started
 
@@ -39,33 +29,40 @@ setsid nohup bash how_this_was_started.sh 0 42 >> training/logs/gpu0.log 2>&1 < 
 setsid nohup bash how_this_was_started.sh 1 43 >> training/logs/gpu1.log 2>&1 < /dev/null &
 ```
 
-Monitors every 10 s in `training/logs/` (GPU: nvidia-smi; CPU and memory: system_monitor.py).
+`how_this_was_started.sh` runs the training and, only if it ends with exit code 0, a
+frozen-weight evaluation (`evaluate_weights.py --steps 20000`). GPU and CPU/memory records every
+10 s are in `training/logs/`.
 
-## Log
+## What happened
 
-- 2026-11-23, before the start: the launcher was dry-run with a fake python (the training command
-  in learn/stage08_own_code with exactly the options above; the evaluation only after exit code 0;
-  bad arguments refused with exit code 2).
-- 2026-11-23 04:19:55: both runs started (2 GPUs). `settings.json` of each: batch 1024,
-  200,000 iterations, learning rate 0.1, delay 20000, 4 layers, 4 heads, 2 perceptrons, mcmc 30
-  steps, burn-in 300, gradient real, folx, slogdet, released network form; seeds 42 and 43.
-  Speed after 2,000 iterations: 0.23 s per iteration on GPU 0, 0.25 to 0.30 on GPU 1 (its power
-  limit is 250 W): about 13 and 14 to 17 hours, then about 1.3 hours of evaluation each. No NaN.
-- 2026-11-23 05:36: check at about 18,000 iterations (both running, no NaN, no GPU error). Learn's
-  checkpoint_structure.py (unchanged) on the checkpoints so far (`results/checkpoint_structure_*.csv`):
-  NO honeycomb in either run. Seed 42: S(kappa) 0.600 at 7,254 and 0.603 at 14,853, sublattice shares
-  0.334 / 0.333 / 0.333 and 0.324 / 0.325 / 0.351. Seed 43: 0.590 at 6,843 and 0.592 at 14,014,
-  0.332 / 0.332 / 0.336 and 0.327 / 0.339 / 0.335. For comparison, the authors' code: seed 42 was
-  already a honeycomb at its first checkpoint, 4,709 (S(kappa) 2.69, shares 0.484 / 0.484 / 0.032);
-  their first, clock-seeded run was not (0.65 at 4,759; 0.306 / 0.306 / 0.388).
-  Training energy, meV per electron, mean over iterations 16,500 to 17,499: ours -95.8464 (seed 42)
-  and -95.8363 (seed 43); the authors' code -96.1061 (seed 42, honeycomb) and -95.8077 (first run).
-- 2026-11-23 05:39:57: both runs STOPPED by Khabab's choice (exit code 143, no evaluation),
-  seed 42 at iteration 19,747, seed 43 at 18,633: neither had a honeycomb at 15,000 iterations,
-  while the authors' seed 42 had one by 4,709. Instead: a screen of many short starts of both codes,
-  `eps3_seed_screen/` (top of the repository). These two runs stay here as two more starts of our
-  code that did not find the crystal in their first 15,000 iterations.
+Both runs started on 2026-11-23 at 04:19:55 and were stopped by hand at 05:39:57 (exit code 143),
+seed 42 after 19,747 iterations and seed 43 after 18,633, so there is no frozen-weight
+evaluation. Speed: about 0.24 s per iteration (seed 42, GPU 0) and 0.25 s (seed 43, GPU 1).
+All values in `train_stats.csv` are finite.
 
-## Results
+S(κ) and sublattice shares from the walkers saved in the checkpoints
+(`results/checkpoint_structure_*.csv`, made by
+`learn/stage08_own_code/analysis/18_electrons_27_sites/checkpoint_structure.py`;
+`figures/checkpoint_structure.png`):
 
-Stopped at about 19,000 iterations (above); no frozen evaluation.
+| run | checkpoint | S(κ) | sublattice shares |
+|---|---|---|---|
+| seed 42 | 7,254 | 0.600 | 0.334 / 0.333 / 0.333 |
+| seed 42 | 14,853 | 0.603 | 0.324 / 0.325 / 0.351 |
+| seed 43 | 6,843 | 0.590 | 0.332 / 0.332 / 0.336 |
+| seed 43 | 14,014 | 0.592 | 0.327 / 0.339 / 0.335 |
+
+Neither run shows a honeycomb (electrons fixed on a perfect one give S(κ) = 4.5 and shares
+0 / 1/2 / 1/2). For comparison, the authors' code with seed 42 already had S(κ) = 2.69 and
+shares 0.484 / 0.484 / 0.032 at its first checkpoint (4,709); its first run had S(κ) = 0.65 and
+shares 0.306 / 0.306 / 0.388 at 4,759
+(`authors_exact_code_runs/runs/18_electrons_27_sites_eps3_seed42/results/checkpoint_structure.csv`,
+`authors_exact_code_runs/runs/18_electrons_27_sites_eps3_released_settings/analysis/checkpoint_structure_CustomPsiformer.csv`).
+
+Training energy, mean over iterations 16,500–17,499: −95.8464 meV per electron (seed 42) and
+−95.8363 (seed 43). Our earlier eps = 3 run with the Table II settings and seed 0
+(`../18_electrons_27_sites_eps3_real_gradient/`) has a frozen-weight energy of −95.8838(2) and no
+honeycomb.
+
+A screen of many short starts of both codes is in `eps3_seed_screen/` at the top of the
+repository.

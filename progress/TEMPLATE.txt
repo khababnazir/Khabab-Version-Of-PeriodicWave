@@ -1,25 +1,14 @@
 DATE: YYYY-MM-DD
-SESSION: <a few words -- "environment setup", "Stage 1: orbital network">
+SESSION: <a few words, e.g. "Stage 1: orbital network">
 
-WHAT WE SET OUT TO DO
-<One short paragraph. The goal as it stood at the start of the day, including
- the version of it that turned out to be wrong.>
+GOAL
+<One short paragraph: what the day set out to do.>
 
-WHAT I DID
-<First person, prose. The code you wrote, what you got stuck on, what you
- tried that failed. The failures are the valuable part -- write them down.>
+WHAT WAS DONE
+<Files written or changed, runs made, checks run.>
 
-WHAT CLAUDE DID
-<Plain prose, no credit-claiming. What was set up, explained, or debugged,
- and anything that had to be worked around.>
+RESULTS
+<Numbers and outcomes, each with the file or log it comes from.>
 
-WHAT I NOW UNDERSTAND
-<The gate. In your own words, not quoted back from the explanation. If you
- can't write this section without looking something up, the day is not done.>
-
-STILL UNCLEAR
-<Honest list. Empty is allowed but rare, and an empty one on a hard day is
- a warning sign rather than a good sign.>
-
-NEXT
-<One or two lines. What the next session opens with.>
+HOW TO RERUN
+<Exact commands.>
