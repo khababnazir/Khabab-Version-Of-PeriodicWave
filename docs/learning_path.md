@@ -70,7 +70,7 @@ Periodic boundary conditions; 2D Ewald summation; the Madelung term; units. Pape
 `pbc/hamiltonian.py`, `pbc/lattices.py`.
 
 Code: `learn/stage07_ewald/ewald.py`, `interacting_energy.py`, tests `test_stage07.py`. Notes:
-`notes/stage07.md`.
+`archive/notes/stage07.md`.
 
 **Checkpoint:** why does the neutralising background enter as −½N²·φ_S,q→0 and not with a factor N?
 

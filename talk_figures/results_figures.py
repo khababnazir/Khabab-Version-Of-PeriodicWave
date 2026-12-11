@@ -28,7 +28,7 @@ density, RdBu_r for the pair correlation (white = 1 = what independent electrons
 over the cell would give; see observables.pair_correlation_map).  Both ground-state figures
 use the same colour scales, so they can be compared directly.
 
-Run from the repository root (CPU, a few seconds; needs numpy, pandas, matplotlib, pyblock):
+Run from the repository root (CPU, a few seconds; needs numpy, pandas, matplotlib, pyblock, jax):
     python talk_figures/results_figures.py
 The pictures are written to talk_figures/figures/.
 """

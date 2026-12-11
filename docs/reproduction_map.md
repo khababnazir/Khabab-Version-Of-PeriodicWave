@@ -182,7 +182,7 @@ Both settings were run with the authors' code; see `authors_exact_code_runs/READ
 ## 11. Independent check of the Ewald sum
 
 `learn/stage07_ewald/ewald.py` implements Appendix A; `test_stage07.py` has 5 tests (details in
-`notes/stage07.md`):
+`archive/notes/stage07.md`):
 
 - the energy does not depend on the Ewald splitting parameter (gamma_factor 1.6 to 5.0; measured relative
   spread 6.6 × 10⁻¹⁶);

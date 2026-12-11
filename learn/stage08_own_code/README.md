@@ -28,7 +28,7 @@ Main options of `train_moire.py`:
 - `--settings table2`: the paper's Table II (4096 walkers, 150,000 iterations, learning rate
   10 / (1 + t/100000), 3 layers, 6 heads, 1 perceptron per layer). Used for the Table I runs.
 - `--laplacian folx --determinants slogdet`: the faster kinetic energy and determinant sum used for
-  18 electrons (see `speed_study/`). Defaults: `hessian`, `det`.
+  18 electrons (see `archive/learn/stage08_own_code/speed_study/`). Defaults: `hessian`, `det`.
 - `--gradient real` (default) leaves out the imaginary part of the local energy, as the authors'
   code does; `--gradient full` keeps it.
 - `--network-form paper`: the attention network as the paper prints it (Stage 5) instead of the
@@ -113,7 +113,7 @@ The 18-electron runs made with the authors' own code are in `authors_exact_code_
 | `system_monitor.py` | CPU and memory of the machine and of one job, to a CSV. Started by every launcher next to an `nvidia-smi` log of the GPU. |
 | `test_networks.py` | Our networks with the released settings against the authors' networks: settings, parameters, initial distribution, function and derivatives with trained weights, local energy, and the layers seen by kfac-jax. |
 | `test_train_moire.py` | The settings equal the reference run's; KFAC receives Stage 6's gradient; one complete update equals one of the authors' code; restarts and branches continue exactly; damaged checkpoints are not counted as finished. |
-| `speed_study/` | Why 18 electrons were slow with the Stage 3/4 defaults, and the fix. |
+| `archive/learn/stage08_own_code/speed_study/` (moved) | Why 18 electrons were slow with the Stage 3/4 defaults, and the fix. |
 | `analysis/` | Everything after training. See `analysis/README.md`. |
 
 ## Run
