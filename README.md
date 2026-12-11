@@ -18,40 +18,51 @@ Energy per electron (meV) of the final networks. Each value is the average over 
 configurations (20,000 steps × 1,024 walkers), sampled with the weights fixed. The number in brackets
 is the error of the last digits.
 
-| Network | Reimplementation (seed 36) | Authors' code |
+| Network | Reimplementation | Authors' code |
 |---|---|---|
 | Self-attention | −96.1361(2) | −96.1305(2) |
 | SlaterNet | −94.5399(10) | −94.2526(11) |
 
-The figures of the presentation are made by `talk_figures/results_figures.py`:
+The figures of the presentation: the electron density and pair correlation of both networks, for the
+reimplementation and for the authors' code, and the energy at every training iteration of the
+reimplementation.
 
-- `training_curve.png`: the energy at every training iteration of the reimplementation
-- `ground_state_reimplementation.png`: electron density and pair correlation, reimplementation
-- `ground_state_authors_code.png`: the same for the authors' code
+## How these results were obtained
 
-## Repository layout
+Four training runs, each on one NVIDIA GeForce RTX 3090: ε = 3, 18 electrons on 27 sites, the
+authors' released settings, 1,024 walkers, 200,000 iterations.
 
-| Path | Contents |
-|---|---|
-| `learn/` | the reimplementation; the training program is `learn/stage08_own_code/train_moire.py`, the evaluation of trained weights `learn/stage08_own_code/analysis/evaluate_weights.py` |
-| `train_seed36.sh` | trains the two networks again with seed 36 (see below) |
-| `eps3_seed_screen/long/` | the two seed-36 runs of the presentation: `ours_seed_36/` (self-attention) and `slaternet_seed_36/`, each with `settings.json`, `train_stats.csv` and checkpoints; `evaluation/` holds the evaluations of their final weights |
-| `authors_exact_code_runs/` | runs of the authors' code used for comparison |
-| `external/PeriodicWave/` | the authors' code (git submodule, commit `6525d2f`, not modified) |
-| `talk_figures/results_figures.py` | draws the result figures of the presentation and prints the table above |
-| `env/` | environment setup |
-| `archive/` | material not used in the presentation |
+| Run | Program | Seed | Saved in |
+|---|---|---|---|
+| reimplementation, self-attention | `learn/stage08_own_code/train_moire.py --network attention` | 36 | `eps3_seed_screen/long/ours_seed_36/` |
+| reimplementation, SlaterNet | `learn/stage08_own_code/train_moire.py --network slaternet` | 36 | `eps3_seed_screen/long/slaternet_seed_36/` |
+| authors' code, self-attention | their script with the seed fixed to 42 (`run_2deg_triangular_potential_seed42.py`, one line added: `changes.diff`) | 42 | `authors_exact_code_runs/runs/18_electrons_27_sites_eps3_seed42/ordinary/` |
+| authors' code, SlaterNet | their script, unchanged | from the clock | `authors_exact_code_runs/runs/18_electrons_27_sites_eps3_released_settings/` |
+
+- The reimplementation runs used the options `--eps 3 --electrons 18 --settings released
+  --laplacian folx --determinants slogdet --gradient real --seed 36 --iterations 200000`.
+  The self-attention run was trained in two parts: iterations 0 to 5,000, then continued to 200,000
+  from the saved checkpoint.
+- The authors' scripts were run with the arguments `18_0 27 0.35 0.3333333333333333 8.031 15 45`
+  followed by `CustomPsiformer` (self-attention) or `SlaterNet`.
+- The final weights of every run were then evaluated: weights fixed, 20,000 steps × 1,024 walkers.
+  Programs: `learn/stage08_own_code/analysis/evaluate_weights.py` (reimplementation) and
+  `authors_exact_code_runs/code/evaluate_authors_weights.py` (authors' code; it uses their wave
+  function, sampler and local energy).
+- The figures and the table were drawn from these evaluations and from the training data by
+  `talk_figures/results_figures.py`.
 
 ## Environment
 
-**Training (GPU).** Linux and an NVIDIA GPU with CUDA 12; our runs used an NVIDIA GeForce RTX 3090.
-Python 3.13 with jax 0.8.0 (CUDA 12), kfac-jax (commit `55111a1`), folx (commit `d05c107`),
-numpy 2.3.4, pandas 2.3.3, scipy 1.16.2 and pyblock 0.6. The full pinned list is
-`env/requirements-gpu.txt`. `bash env/setup_env.sh` builds this environment in `.venv/` with `uv`;
-the script expects the repository at `~/moire-nnvmc`.
+**Training and evaluation (GPU).** Linux and an NVIDIA GPU with CUDA 12; our runs used an NVIDIA
+GeForce RTX 3090. Python 3.13 with jax 0.8.0 (CUDA 12), kfac-jax (commit `55111a1`), folx (commit
+`d05c107`), numpy 2.3.4, pandas 2.3.3, scipy 1.16.2 and pyblock 0.6; the full pinned list is
+`env/requirements-gpu.txt`. `bash env/setup_env.sh` builds this environment in `.venv/` with `uv`,
+installs the authors' code from `external/PeriodicWave`, and adds matplotlib for the figures. The
+script expects the repository at `~/moire-nnvmc`.
 
-**Table and figures only (CPU).** Python 3 with numpy, pandas, matplotlib, pyblock and jax.
-Tested on CPU with Python 3.13, numpy 2.5.5, pandas 3.1.2, matplotlib 3.11.2, pyblock 0.6 and jax 0.8.0.
+**Figures and table only (CPU).** Python 3 with numpy, pandas, matplotlib, pyblock and jax. Tested on
+CPU with Python 3.13, numpy 2.5.5, pandas 3.1.2, matplotlib 3.11.2, pyblock 0.6 and jax 0.8.0.
 
 ## How to reproduce
 
@@ -60,36 +71,72 @@ Tested on CPU with Python 3.13, numpy 2.5.5, pandas 3.1.2, matplotlib 3.11.2, py
     git clone --recurse-submodules https://github.com/khababnazir/Khabab-Version-Of-PeriodicWave.git ~/moire-nnvmc
     cd ~/moire-nnvmc
 
-### 2. The table and the figures from the saved runs (CPU, under a minute)
-
-    python -m pip install numpy pandas matplotlib pyblock jax
-    python talk_figures/results_figures.py
-
-The script reads the saved evaluations and training data; it trains nothing. It writes the three
-figures to `talk_figures/figures/` and prints:
-
-    reimplementation attention final-weight energy -96.1361 +- 0.0002 meV per electron
-    reimplementation slaternet final-weight energy -94.5399 +- 0.0010 meV per electron
-    authors          attention final-weight energy -96.1305 +- 0.0002 meV per electron
-    authors          slaternet final-weight energy -94.2526 +- 0.0011 meV per electron
-    colour scales: density 0 to 5.74 per a_M^2, g(dr) 0 to 3.30
-
-### 3. Train the two networks again (GPU)
+For the GPU steps (B and C below), build the environment once and use it:
 
     bash env/setup_env.sh
-    bash train_seed36.sh attention
-    bash train_seed36.sh slaternet
+    source .venv/bin/activate
 
-- **Seed 36 is fixed inside `train_seed36.sh`** and cannot be changed from the command line. Both runs
-  in the presentation used seed 36. All other settings are those of the presentation's runs
-  (`eps3_seed_screen/long/*/settings.json`).
-- Each command trains for 200,000 iterations, evaluates the final weights (20,000 steps × 1,024
-  walkers) and prints the final energy in meV per electron. Output: `reproduce/`.
-- Training time on one RTX 3090: about 13 hours for the self-attention network and 3.3 hours for
-  SlaterNet, plus the evaluation.
-- The presentation's self-attention run was trained in two parts: iterations 0 to 5,000, then
-  continued to 200,000 from the saved checkpoint. A checkpoint stores the weights, the optimiser state,
-  the walkers, the step width and the random key, so `train_seed36.sh` runs the same training in one go.
-- The seed matters at ε = 3: with these settings, seed 36 was the only one of seeds 1 to 36 whose
-  self-attention network formed the honeycomb pattern within 5,000 iterations
-  (`eps3_seed_screen/results/screen.csv`).
+### 2. Three ways to reproduce
+
+All three end with the same figure script, `reproduce/make_figures.py`. It writes the table
+(`final_energies.csv`, also printed) and the figures `ground_state_reimplementation.png`,
+`ground_state_authors_code.png`, `training_curve_reimplementation.png` and
+`training_curve_authors_code.png` to `reproduce/figures/<presentation|saved_weights|new>/`.
+
+**A. From the evaluations used in the presentation (CPU, under a minute)**
+
+    python -m pip install numpy pandas matplotlib pyblock jax      # not needed inside .venv
+    python reproduce/make_figures.py presentation
+
+This draws the presentation's figures from the saved evaluations and prints the table:
+
+    reimplementation attention final energy -96.1361 +- 0.0002 meV per electron
+    reimplementation slaternet final energy -94.5399 +- 0.0010 meV per electron
+    authors          attention final energy -96.1305 +- 0.0002 meV per electron
+    authors          slaternet final energy -94.2526 +- 0.0011 meV per electron
+
+**B. Evaluate the presentation's saved final weights on your GPU (no training)**
+
+    bash reproduce/evaluate_saved.sh reimplementation attention
+    bash reproduce/evaluate_saved.sh reimplementation slaternet
+    bash reproduce/evaluate_saved.sh authors attention
+    bash reproduce/evaluate_saved.sh authors slaternet
+    python reproduce/make_figures.py saved_weights
+
+The final weights of all four runs are in the repository. Each command repeats the evaluation of
+one network on your machine. On one RTX 3090 the four evaluations took 70, 19, 76 and 19 minutes.
+
+**C. Train all four networks again on your GPU**
+
+    bash reproduce/train.sh reimplementation attention
+    bash reproduce/train.sh reimplementation slaternet
+    bash reproduce/train.sh authors attention
+    bash reproduce/train.sh authors slaternet
+    python reproduce/make_figures.py new
+
+Each command trains one network from the start with the seed and settings of the presentation's
+run, then evaluates its final weights. The seeds are fixed inside `reproduce/train.sh`: 36 for both
+reimplementation runs, 42 for the authors' self-attention run; the authors' SlaterNet run takes its
+seed from the clock, as in the presentation. Training on one RTX 3090 took about 13 hours and
+3.3 hours (reimplementation: self-attention, SlaterNet) and about 22 hours and 11 hours (authors'
+code), plus the evaluation. Output: `reproduce/runs/` and `reproduce/evaluations/new/`. The four
+commands are independent; with several GPUs they can run at the same time, one per GPU
+(`GPU=1 bash reproduce/train.sh ...`). `make_figures.py` draws whatever has finished and lists
+what is missing.
+
+A run on a different GPU model may not follow ours exactly: the same seed gives the same starting
+weights and walkers, but the arithmetic can be rounded slightly differently, and such differences
+can grow during 200,000 iterations.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `reproduce/` | `train.sh`, `evaluate_saved.sh`, `make_figures.py` (see above) |
+| `learn/` | the reimplementation; training program `learn/stage08_own_code/train_moire.py`, evaluation `learn/stage08_own_code/analysis/evaluate_weights.py` |
+| `eps3_seed_screen/long/` | the two reimplementation runs of the presentation (`settings.json`, `train_stats.csv`, checkpoints) and their evaluations (`evaluation/`) |
+| `authors_exact_code_runs/` | the authors' code runs of the presentation (`runs/`) and the program that evaluates them (`code/`) |
+| `external/PeriodicWave/` | the authors' code (git submodule, commit `6525d2f`, not modified) |
+| `talk_figures/results_figures.py` | the script that drew the presentation's figures |
+| `env/` | environment setup |
+| `archive/` | material not used in the presentation |

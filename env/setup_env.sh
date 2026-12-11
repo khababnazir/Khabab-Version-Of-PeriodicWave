@@ -27,6 +27,9 @@ fi
 echo "=== 4/6  PeriodicWave itself (--no-deps: the pins above are authoritative) ==="
 uv pip install -e external/PeriodicWave --no-deps
 
+echo "=== 4b   matplotlib, for the figures only (reproduce/make_figures.py); training does not use it ==="
+uv pip install matplotlib
+
 echo "=== 5/6  verify ==="
 python - <<'PY'
 import sys, jax, jaxlib
