@@ -82,6 +82,9 @@ All three end with the same figure script, `reproduce/make_figures.py`. It write
 (`final_energies.csv`, also printed) and the figures `ground_state_reimplementation.png`,
 `ground_state_authors_code.png`, `training_curve_reimplementation.png` and
 `training_curve_authors_code.png` to `reproduce/figures/<presentation|saved_weights|new>/`.
+Each run can also be reproduced on its own: when only one network of a code is there, its density,
+pair correlation and training curve are drawn alone, in files named after the network
+(for example `ground_state_reimplementation_slaternet.png`).
 
 **A. From the evaluations used in the presentation (CPU, under a minute)**
 
@@ -122,7 +125,13 @@ seed from the clock, as in the presentation. Training on one RTX 3090 took about
 code), plus the evaluation. Output: `reproduce/runs/` and `reproduce/evaluations/new/`. The four
 commands are independent; with several GPUs they can run at the same time, one per GPU
 (`GPU=1 bash reproduce/train.sh ...`). `make_figures.py` draws whatever has finished and lists
-what is missing.
+what is missing. For example, to reproduce only the reimplementation's SlaterNet run (about
+3.5 hours on one RTX 3090):
+
+    bash reproduce/train.sh reimplementation slaternet
+    python reproduce/make_figures.py new
+    # -> reproduce/figures/new/: final_energies.csv, ground_state_reimplementation_slaternet.png,
+    #    training_curve_reimplementation_slaternet.png
 
 A run on a different GPU model may not follow ours exactly: the same seed gives the same starting
 weights and walkers, but the arithmetic can be rounded slightly differently, and such differences

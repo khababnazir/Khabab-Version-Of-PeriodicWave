@@ -15,10 +15,13 @@ Run from the repository root. Output in reproduce/figures/<source>/:
     training_curve_reimplementation.png  energy at every training iteration, reimplementation
     training_curve_authors_code.png      the same for the authors' code
 
-A figure is drawn when both networks (self-attention and SlaterNet) of that code are there; missing
-runs are listed and skipped. The drawing is that of talk_figures/results_figures.py (its functions
-are used unchanged); the training curves use the same style for both codes. The colour scales of
-the ground-state figures are shared by all runs of one source.
+When both networks (self-attention and SlaterNet) of a code are there, they are drawn side by side
+(top and bottom for the training curve), as in the presentation. When only one has finished, its
+figures are drawn alone and carry the network in the name, e.g. ground_state_reimplementation_slaternet.png
+and training_curve_reimplementation_slaternet.png. Missing runs are listed and skipped.
+The two-network ground-state figure is drawn by talk_figures/results_figures.py (unchanged); the
+other figures copy its style. The colour scales of the ground-state figures are shared by all runs
+of one source.
 
 Needs numpy, pandas, matplotlib, pyblock and jax (jax runs on the CPU here).
 """
@@ -79,10 +82,18 @@ def training_energies(path, code):
 
 
 def training_curve(curves, path):
-    """As training_curve in talk_figures/results_figures.py, for the two runs of one code."""
-    fig, axes = plt.subplots(2, 1, figsize=(8.3, 5.4), sharex=True)
-    fig.subplots_adjust(left=0.13, right=0.95, top=0.95, bottom=0.12, hspace=0.28)
-    for ax, network, (low, high) in zip(axes, NETWORKS, ((-96.4, -95.2), (-95.0, -93.8))):
+    """As training_curve in talk_figures/results_figures.py, for one or both runs of one code."""
+    networks = [network for network in NETWORKS if network in curves]
+    if len(networks) == 2:
+        fig, axes = plt.subplots(2, 1, figsize=(8.3, 5.4), sharex=True)
+        fig.subplots_adjust(left=0.13, right=0.95, top=0.95, bottom=0.12, hspace=0.28)
+    else:
+        fig, ax = plt.subplots(1, 1, figsize=(8.3, 3.0))
+        fig.subplots_adjust(left=0.13, right=0.95, top=0.90, bottom=0.21)
+        axes = [ax]
+    window = {"attention": (-96.4, -95.2), "slaternet": (-95.0, -93.8)}
+    for ax, network in zip(axes, networks):
+        low, high = window[network]
         iteration, energy, error = curves[network]
         last = energy[int(len(energy) * 0.8):]                 # last 20 % of the iterations
         if not low < last.mean() < high:                       # same 1.2 meV height, moved to the run
@@ -101,11 +112,48 @@ def training_curve(curves, path):
         ax.tick_params(labelsize=12)
         ax.grid(axis="y", color="#E8E8E8", lw=0.8)
         ax.set_axisbelow(True)
-    axes[1].set_xlim(0, 200_000)
-    axes[1].set_xticks([0, 50_000, 100_000, 150_000, 200_000])
-    axes[1].xaxis.set_major_formatter(plt.FuncFormatter(lambda v, p: f"{v:,.0f}"))
-    axes[1].set_xlabel("Training iteration", fontsize=14)
+    axes[-1].set_xlim(0, 200_000)
+    axes[-1].set_xticks([0, 50_000, 100_000, 150_000, 200_000])
+    axes[-1].xaxis.set_major_formatter(plt.FuncFormatter(lambda v, p: f"{v:,.0f}"))
+    axes[-1].set_xlabel("Training iteration", fontsize=14)
     fig.supylabel("Energy per electron (meV)", fontsize=14, x=0.015)
+    fig.savefig(path, dpi=300, facecolor="white")
+    plt.close(fig)
+
+
+def ground_state_one_network(r, network, path, density_max, pair_max):
+    """The ground-state figure of talk_figures/results_figures.py for a single network: density on
+    top, pair correlation below, same colours, scales and cell drawing."""
+    fig, axes = plt.subplots(2, 1, figsize=(3.4, 5.7), gridspec_kw=dict(hspace=0.10))
+    fig.subplots_adjust(left=0.14, right=0.66, top=0.93, bottom=0.02)
+    styles = (dict(cmap="magma", vmin=0.0, vmax=density_max),
+              dict(cmap="RdBu_r", norm=rf.TwoSlopeNorm(vmin=0.0, vcenter=1.0, vmax=pair_max)))
+    for row, (values, centred) in enumerate(((r["density"], False), (r["pairs"], True))):
+        ax = axes[row]
+        for X, Y in rf.t1.tiled_mesh(r["supercell"], r["bins"], centred):
+            image = ax.pcolormesh(X, Y, values, shading="flat", rasterized=True, **styles[row])
+        xy = rf.t1.draw_cell(ax, r["supercell"], centred)
+        ax.set_xlim(xy[:, 0].min() - 0.6, xy[:, 0].max() + 0.6)
+        ax.set_ylim(xy[:, 1].min() - 0.6, xy[:, 1].max() + 0.6)
+        ax.set_aspect("equal")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for spine in ax.spines.values():
+            spine.set_visible(False)
+        if centred:                                            # the electron the correlation is measured from
+            ax.plot(0, 0, "+", color="k", ms=9, mew=1.4)
+        else:                                                  # scale bar: one moire lattice constant
+            ax.set_title(rf.LABEL[network], fontsize=16, color=rf.COLOUR[network], fontweight="bold", pad=6)
+            x0, y0 = xy[:, 0].min() - 0.35, xy[:, 1].min() - 0.35
+            ax.plot([x0, x0 + 1.0], [y0, y0], color="white", lw=2.5, solid_capstyle="butt")
+            ax.text(x0 + 0.5, y0 + 0.12, "$a_M$", color="white", ha="center", va="bottom", fontsize=12)
+        ax.set_ylabel("Density" if row == 0 else "Pair correlation", fontsize=14, labelpad=6)
+        box = ax.get_position()
+        cax = fig.add_axes([0.70, box.y0 + 0.02, 0.05, box.height - 0.04])
+        bar = fig.colorbar(image, cax=cax)
+        bar.set_label(("electrons per $a_M^2$", "g(\u0394r)   (1 = uniform, independent)")[row], fontsize=12)
+        bar.ax.tick_params(labelsize=11)
+        bar.outline.set_visible(False)
     fig.savefig(path, dpi=300, facecolor="white")
     plt.close(fig)
 
@@ -146,12 +194,17 @@ def main():
         density_max = max(r["density"].max() for r in evaluations.values())
         pair_max = max(r["pairs"].max() for r in evaluations.values())
     for code in CODES:
-        if all((code, network) in evaluations for network in NETWORKS):
+        found = [network for network in NETWORKS if (code, network) in evaluations]
+        if len(found) == 2:                                    # side by side, as in the presentation
             rf.ground_state_figure({network: evaluations[(code, network)] for network in NETWORKS},
                                    out / f"ground_state_{CODE_LABEL[code]}.png", density_max, pair_max)
-        if all((code, network) in curves for network in NETWORKS):
-            training_curve({network: curves[(code, network)] for network in NETWORKS},
-                           out / f"training_curve_{CODE_LABEL[code]}.png")
+        for network in found if len(found) == 1 else []:      # one network alone
+            ground_state_one_network(evaluations[(code, network)], network,
+                                     out / f"ground_state_{CODE_LABEL[code]}_{network}.png", density_max, pair_max)
+        found = {network: curves[(code, network)] for network in NETWORKS if (code, network) in curves}
+        if found:
+            suffix = "" if len(found) == 2 else f"_{next(iter(found))}"
+            training_curve(found, out / f"training_curve_{CODE_LABEL[code]}{suffix}.png")
     for item in missing:
         print(f"not found, skipped: {item}")
     print(f"written to {out.relative_to(REPO)}: {', '.join(sorted(p.name for p in out.iterdir()))}")
